@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Instalar la librería de avisos
+        run: npm install --no-save --no-package-lock --no-audit --no-fund web-push@3.6.7
       - name: Buscar señales confirmadas y avisar
         run: node alerts/scan.mjs
         env:
@@ -34,6 +36,7 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           MIN_TRADES: ${{ vars.MIN_TRADES }}
           PRUEBA: ${{ github.event_name == 'workflow_dispatch' && inputs.prueba }}
+          PUSH_SUB: ${{ secrets.PUSH_SUB }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TWELVE_DATA_KEY: ${{ secrets.TWELVE_DATA_KEY }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}

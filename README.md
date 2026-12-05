@@ -22,6 +22,17 @@ Para activarlo solo falta un paso:
    - Opcional: nombre `TWELVE_DATA_KEY`, valor: tu clave de Twelve Data, si quieres vigilar acciones, ETF, divisas u oro.
 4. **Actions → Avisos de señales → Run workflow** para probar. Te llegará un aviso de prueba.
 
+### En iPhone: avisos que abren la app (no Safari)
+
+Los avisos de ntfy se abren en Safari. Para que al tocarlos se abra Mesa de trading (iOS 16.4 o posterior):
+
+1. Abre Mesa de trading **desde su icono** de la pantalla de inicio.
+2. **Señales → Activar avisos de la app** → Permitir → **Copiar código**.
+3. Aquí: **Settings → Secrets and variables → Actions → New repository secret**, nombre `PUSH_SUB`, valor: el código copiado.
+4. **Actions → Avisos de señales → Run workflow** para probar.
+
+Si vuelves a pulsar «Activar», el código cambia y hay que actualizar el secreto `PUSH_SUB`. Puedes usar `PUSH_SUB` y `NTFY_TOPIC` a la vez, o solo uno de los dos.
+
 ### Qué vigila
 
 Se cambia en `alerts/config.json`:

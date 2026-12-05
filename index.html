@@ -256,6 +256,14 @@ body{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
     <div class="scroll"><table class="stack"><thead><tr><th>Símbolo</th><th class="n">Puntuación</th><th>Tendencia</th><th>Señal</th><th>Estado</th></tr></thead><tbody id="scBody"></tbody></table></div>
   </div>
   <div class="card" style="margin-top:22px" id="ntBox"><h3>Avisos en el celular, aunque la app esté cerrada</h3>
+    <div class="card mist" style="margin:4px 0 18px"><h3>En iPhone: avisos de la propia app</h3>
+      <p style="margin:0 0 10px;font-size:15px">Al tocar el aviso se abre Mesa de trading, no Safari. Necesita iOS 16.4 o posterior y abrir la app desde su icono de la pantalla de inicio.</p>
+      <button class="pri" id="psOn">Activar avisos de la app</button>
+      <label class="fl" style="margin-top:12px"><span>Tu código de avisos (PUSH_SUB): cópialo a GitHub</span><textarea id="psCode" readonly style="min-height:84px;font-size:13px" placeholder="Aparece al activar los avisos"></textarea></label>
+      <div class="row" style="margin-top:8px"><button id="psCopy">Copiar código</button></div>
+      <p class="hint" id="psMsg">El código es privado, como una contraseña: pégalo solo en GitHub.</p>
+    </div>
+    <h3 style="font-size:17px">Alternativa: ntfy</h3>
     <ol class="steps">
       <li>Instala la app gratuita <b>ntfy</b> en tu celular (App Store o Google Play).</li>
       <li>Pulsa <b>Crear mi canal</b> aquí abajo. En ntfy, pulsa «+», escribe el nombre del canal y suscríbete.</li>
@@ -718,7 +726,7 @@ $('#scWatch').addEventListener('change',async e=>{S.sig.watch=e.target.checked;s
 
 /* avisos por ntfy */
 async function ntfySend(title,message,dir){const t=S.sig.topic;if(!t)return false;
- const r=await fetch('https://ntfy.sh/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({topic:t,title,message,priority:5,tags:[dir>0?'chart_with_upwards_trend':dir<0?'chart_with_downwards_trend':'bell'],click:location.protocol==='https:'?location.href.split('#')[0]+'#senales':undefined})});
+ const r=await fetch('https://ntfy.sh/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({topic:t,title,message,priority:5,tags:[dir>0?'chart_with_upwards_trend':dir<0?'chart_with_downwards_trend':'bell']})});
  if(!r.ok)throw new Error('ntfy '+r.status);return true}
 function ntRender(){$('#ntTopic').value=S.sig.topic;$('#ntWatch').value=S.tv.watch.filter(x=>mapSym(x).src!=='none').join(',');$('#ntIv').value=S.sig.iv||'1h'}
 $('#ntNew').addEventListener('click',()=>{const a=new Uint8Array(9);crypto.getRandomValues(a);S.sig.topic='mesa-'+[...a].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,16);save('sig');ntRender();$('#ntMsg').textContent=`Tu canal es «${S.sig.topic}». Escríbelo en la app ntfy para suscribirte.`});
@@ -728,8 +736,29 @@ $('#ntTest').addEventListener('click',async()=>{if(!S.sig.topic){$('#ntMsg').tex
  catch(e){$('#ntMsg').textContent='No se ha podido enviar el aviso. Revisa la conexión.'}});
 const copyTo=async(id,btn)=>{try{await navigator.clipboard.writeText($(id).value);btn.textContent='Copiado';setTimeout(()=>btn.textContent='Copiar',1500)}catch(e){$(id).select()}};
 $('#ntCopyW').addEventListener('click',e=>copyTo('#ntWatch',e.target));$('#ntCopyI').addEventListener('click',e=>copyTo('#ntIv',e.target));
+
+/* avisos propios de la app (Web Push) */
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+function psRender(){const p=S.sig.push;$('#psCode').value=p&&p.sub?btoa(JSON.stringify({s:p.sub,pub:p.pub,priv:p.priv})):'';if(p&&p.sub)$('#psOn').textContent='Volver a activar'}
+$('#psOn').addEventListener('click',async()=>{const msg=t=>{$('#psMsg').textContent=t};
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+ if(ios&&!standalone){msg('Primero añade la app a la pantalla de inicio desde Safari (Compartir → Añadir a pantalla de inicio) y ábrela desde ese icono. Después vuelve aquí.');return}
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){msg(ios?'Tu iPhone necesita iOS 16.4 o posterior para esto. Mientras tanto, usa ntfy (más abajo).':'Este navegador no admite avisos de apps web. Usa ntfy, más abajo.');return}
+ if(location.protocol!=='https:'){msg('Abre la app desde su dirección https para activar los avisos.');return}
+ try{const perm=await Notification.requestPermission();if(perm!=='granted'){msg('No has dado permiso para las notificaciones. Actívalo en Ajustes → Notificaciones → Trading y vuelve a tocar el botón.');return}
+  msg('Activando…');const reg=await navigator.serviceWorker.ready;
+  let keys=S.sig.push&&S.sig.push.pub&&S.sig.push.priv?{pub:S.sig.push.pub,priv:S.sig.push.priv}:null;
+  if(!keys){const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);keys={pub:b64u(await crypto.subtle.exportKey('raw',kp.publicKey)),priv:(await crypto.subtle.exportKey('jwk',kp.privateKey)).d}}
+  const old=await reg.pushManager.getSubscription();if(old)await old.unsubscribe();
+  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(keys.pub)});
+  S.sig.push={...keys,sub:sub.toJSON()};save('sig');psRender();
+  msg('¡Activados! Ahora toca «Copiar código» y pégalo en GitHub como secreto PUSH_SUB. Si algún día vuelves a tocar «Activar», el código cambia y hay que pegarlo otra vez.')}
+ catch(e){msg('No se han podido activar los avisos: '+(e&&e.message||e))}});
+$('#psCopy').addEventListener('click',async e=>{if(!$('#psCode').value){$('#psMsg').textContent='Primero toca «Activar avisos de la app».';return}
+ try{await navigator.clipboard.writeText($('#psCode').value);e.target.textContent='Copiado';setTimeout(()=>e.target.textContent='Copiar código',1500)}catch(x){$('#psCode').select()}});
 window.__ntR=()=>{try{ntRender()}catch(e){}};
-function sgInit(){ntRender();$('#sgSym').value=S.sig.sym||S.tv.sym;$('#sgIv').value=S.sig.iv;$('#sgIv').addEventListener('change',()=>{S.sig.iv=$('#sgIv').value;save('sig');ntRender()});$('#sgKey').value=S.sig.key;$('#scWatch').checked=!!S.sig.watch;if(S.sig.watch)setWatch()}
+function sgInit(){ntRender();psRender();$('#sgSym').value=S.sig.sym||S.tv.sym;$('#sgIv').value=S.sig.iv;$('#sgIv').addEventListener('change',()=>{S.sig.iv=$('#sgIv').value;save('sig');ntRender()});$('#sgKey').value=S.sig.key;$('#scWatch').checked=!!S.sig.watch;if(S.sig.watch)setWatch()}
 
 /* ---------- Navegación ---------- */
 const VIEWS=['grafico','tecnico','senales','noticias','bitacora','riesgo'];
@@ -741,7 +770,7 @@ $('#fab').addEventListener('click',()=>{resetForm();$('#tf').scrollIntoView({beh
 function renderAll(){sgInit();fillCalc();renderAgenda();renderJournal();renderStatus();renderWatch();route()}
 resetForm();renderAll();
 setInterval(()=>{renderAgenda();renderStatus()},60000);
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 </script>
 </body>
