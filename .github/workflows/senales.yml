@@ -1,0 +1,47 @@
+name: Avisos de señales
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'   # cada 15 minutos (GitHub puede retrasarlo unos minutos)
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: 'Enviar también un aviso de prueba'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: senales
+  cancel-in-progress: false
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Buscar señales confirmadas y avisar
+        run: node alerts/scan.mjs
+        env:
+          WATCHLIST: ${{ vars.WATCHLIST }}
+          INTERVALS: ${{ vars.INTERVALS }}
+          APP_URL: ${{ vars.APP_URL }}
+          MIN_TRADES: ${{ vars.MIN_TRADES }}
+          PRUEBA: ${{ github.event_name == 'workflow_dispatch' && inputs.prueba }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TWELVE_DATA_KEY: ${{ secrets.TWELVE_DATA_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Recordar los avisos ya enviados
+        if: always()
+        run: |
+          git config user.name "senales-bot"
+          git config user.email "senales-bot@users.noreply.github.com"
+          git add alerts/state.json
+          git diff --cached --quiet || (git commit -m "Avisos enviados" && git push)

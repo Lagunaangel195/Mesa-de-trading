@@ -1,0 +1,6 @@
+{
+ "watchlist": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT"],
+ "intervals": ["1h"],
+ "app_url": "https://lagunaangel195.github.io/Mesa-de-trading/",
+ "min_trades": 8
+}
